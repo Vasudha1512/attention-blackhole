@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Attention Blackhole</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{
+  --void:#03030a;--deep:#07071a;
+  --cyan:#00e5ff;--purple:#7c4dff;
+  --danger:#ff4444;--gold:#ffd700;
+  --text:#dde0f0;--muted:#4a4d70;
+  --notif-bg:rgba(12,12,28,0.97);
+}
+html,body{height:100%;overflow:hidden;background:var(--void);color:var(--text);font-family:'Space Mono',monospace;touch-action:none}
+canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* SCREENS */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;padding:2rem;transition:opacity .7s ease,transform .7s ease;z-index:10}
+.screen.hidden{opacity:0;pointer-events:none;transform:scale(.95)}
+
+/* ---- START ---- */
+#s-start{text-align:center}
+.vortex{width:170px;height:170px;position:relative;margin:0 auto}
+.vring{position:absolute;inset:0;border-radius:50%;border:1.5px solid;animation:spin linear infinite}
+.vring:nth-child(1){border-color:rgba(0,229,255,.55);animation-duration:4s}
+.vring:nth-child(2){inset:18px;border-color:rgba(124,77,255,.45);animation-duration:2.8s;animation-direction:reverse}
+.vring:nth-child(3){inset:36px;border-color:rgba(0,229,255,.3);animation-duration:2.1s}
+.vring:nth-child(4){inset:54px;border-color:rgba(124,77,255,.2);animation-duration:1.6s;animation-direction:reverse}
+.vcore{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,#b39dff 0%,#4a00ff 50%,#000 100%);animation:breathe 3s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{box-shadow:0 0 20px #7c4dff,0 0 50px rgba(124,77,255,.3)}50%{box-shadow:0 0 35px #7c4dff,0 0 90px rgba(124,77,255,.5)}}
+
+.title-main{font-family:'Orbitron',sans-serif;font-size:clamp(2.2rem,11vw,4.5rem);font-weight:900;letter-spacing:.04em;line-height:1;background:linear-gradient(135deg,var(--cyan) 0%,var(--purple) 50%,var(--cyan) 100%);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:shimmer 5s linear infinite}
+@keyframes shimmer{to{background-position:200% center}}
+.title-tag{font-size:.65rem;letter-spacing:.35em;color:var(--muted);margin-top:.4rem;text-transform:uppercase}
+.focus-prompt{font-size:clamp(.8rem,4vw,1rem);color:rgba(221,224,240,.75);line-height:1.7}
+.focus-prompt em{color:var(--cyan);font-style:normal;font-weight:700}
+
+.start-btn{background:transparent;border:1px solid var(--cyan);color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:.9rem;font-weight:700;letter-spacing:.25em;padding:1rem 3.5rem;border-radius:3px;cursor:pointer;position:relative;overflow:hidden;transition:box-shadow .3s;text-transform:uppercase;-webkit-text-fill-color:var(--cyan)}
+.start-btn::before{content:'';position:absolute;inset:0;background:var(--cyan);opacity:0;transition:opacity .3s}
+.start-btn:active::before{opacity:.12}
+.start-btn:active{transform:scale(.97)}
+.start-btn:hover{box-shadow:0 0 30px rgba(0,229,255,.25)}
+.btn-inner{position:relative;z-index:1}
+
+/* ---- FOCUS ---- */
+#s-focus{background:var(--void)}
+.dot-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.dot{width:22px;height:22px;border-radius:50%;background:#fff;cursor:pointer;animation:dotpulse 2s ease-in-out infinite}
+@keyframes dotpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.4),0 0 12px rgba(255,255,255,.5)}50%{box-shadow:0 0 0 12px rgba(255,255,255,0),0 0 25px rgba(255,255,255,.3)}}
+.dot-ring{position:absolute;width:60px;height:60px;border-radius:50%;border:1px solid rgba(255,255,255,.08);animation:ringgrow 3s ease-in-out infinite}
+.dot-ring-2{position:absolute;width:110px;height:110px;border-radius:50%;border:1px solid rgba(255,255,255,.04);animation:ringgrow 3s 1s ease-in-out infinite}
+@keyframes ringgrow{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.1);opacity:.2}}
+.focus-instr{position:absolute;bottom:18%;left:0;right:0;text-align:center;font-size:.75rem;letter-spacing:.18em;color:var(--muted);opacity:0;transition:opacity 1.2s ease;min-height:1.4em}
+.focus-instr.show{opacity:1}
+.hint-line{display:block;opacity:0;transform:translateY(6px);transition:opacity .55s ease,transform .55s ease;position:absolute;width:100%;left:0}
+.hint-line.visible{opacity:1;transform:translateY(0)}
+.hint-line.fading{opacity:0;transform:translateY(-6px)}
+.focus-elapsed{position:absolute;top:8%;right:6%;font-family:'Orbitron',sans-serif;font-size:.6rem;color:rgba(255,255,255,.05);letter-spacing:.05em;transition:color 1s}
+.success-flash{position:fixed;inset:0;background:rgba(0,229,255,.06);pointer-events:none;z-index:50;opacity:0;animation:sflash 10s linear forwards}
+@keyframes sflash{0%{opacity:0}85%{opacity:0}92%{opacity:1}100%{opacity:0}}
+
+/* NOTIFICATIONS */
+.notif{position:fixed;top:-120px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:var(--notif-bg);border:0.5px solid rgba(255,255,255,.1);border-radius:18px;padding:13px 16px;display:flex;align-items:center;gap:12px;z-index:200;cursor:pointer;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.notif:active{transform:translateX(-50%) scale(.97)}
+.notif-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;background:rgba(255,255,255,.07)}
+.notif-body{flex:1;min-width:0}
+.notif-app{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-family:'Space Mono',monospace}
+.notif-msg{font-size:13px;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.notif-time{font-size:10px;color:var(--muted);flex-shrink:0}
+
+/* DISTRACTION BUTTONS */
+.dbtn{position:fixed;z-index:190;border:none;border-radius:100px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-weight:800;font-size:13px;cursor:pointer;padding:11px 22px;box-shadow:0 4px 24px rgba(0,0,0,.5);pointer-events:all;animation:dbtnpop .35s cubic-bezier(.34,1.56,.64,1) forwards}
+@keyframes dbtnpop{from{transform:scale(0) rotate(-5deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+.dbtn-wiggle{animation:dbtnpop .35s cubic-bezier(.34,1.56,.64,1) forwards, wiggle .4s .35s ease-in-out infinite alternate}
+@keyframes wiggle{from{transform:scale(1) rotate(-1.5deg)}to{transform:scale(1.06) rotate(1.5deg)}}
+
+/* SCREEN SHAKE */
+@keyframes shake{
+  0%,100%{transform:translate(0,0) rotate(0deg)}
+  10%{transform:translate(-3px,-2px) rotate(-.4deg)}
+  20%{transform:translate(3px,1px) rotate(.4deg)}
+  30%{transform:translate(-3px,3px) rotate(0deg)}
+  40%{transform:translate(4px,-2px) rotate(.3deg)}
+  50%{transform:translate(-2px,3px) rotate(-.3deg)}
+  60%{transform:translate(3px,2px) rotate(.2deg)}
+  70%{transform:translate(-4px,-3px) rotate(-.2deg)}
+  80%{transform:translate(3px,3px) rotate(0deg)}
+  90%{transform:translate(-2px,-2px) rotate(.3deg)}
+}
+body.shake{animation:shake .45s ease-in-out}
+
+/* TOUCH RIPPLE */
+.ripple{position:fixed;width:70px;height:70px;border-radius:50%;border:2px solid var(--danger);transform:translate(-50%,-50%) scale(0);animation:ripple-out .6s ease-out forwards;pointer-events:none;z-index:999}
+@keyframes ripple-out{to{transform:translate(-50%,-50%) scale(3.5);opacity:0}}
+
+/* ---- RESULT ---- */
+#s-result{text-align:center;gap:1.4rem}
+.res-label{font-size:.65rem;letter-spacing:.3em;color:var(--muted);text-transform:uppercase}
+.res-time{font-family:'Orbitron',sans-serif;font-size:clamp(3rem,18vw,6rem);font-weight:900;color:var(--cyan);line-height:1;text-shadow:0 0 40px rgba(0,229,255,.4)}
+.res-unit{font-size:.8rem;color:var(--muted);margin-top:.3rem}
+.res-badge{padding:.5rem 1.6rem;border-radius:100px;font-family:'Orbitron',sans-serif;font-size:.75rem;font-weight:700;letter-spacing:.12em}
+.lv-master{background:rgba(255,215,0,.12);border:1px solid var(--gold);color:var(--gold)}
+.lv-low{background:rgba(0,229,255,.1);border:1px solid var(--cyan);color:var(--cyan)}
+.lv-med{background:rgba(255,165,0,.1);border:1px solid orange;color:orange}
+.lv-high{background:rgba(255,68,68,.1);border:1px solid var(--danger);color:var(--danger)}
+.res-stats{display:flex;gap:2.5rem}
+.stat{text-align:center}
+.stat-n{font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:700;color:var(--text)}
+.stat-l{font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:.2rem}
+.res-insight{font-size:.78rem;color:var(--muted);line-height:1.8;max-width:290px}
+.replay-btn{background:transparent;border:1px solid rgba(255,255,255,.15);color:rgba(221,224,240,.6);font-family:'Space Mono',monospace;font-size:.8rem;padding:.85rem 2.8rem;border-radius:3px;cursor:pointer;transition:all .25s;letter-spacing:.12em}
+.replay-btn:hover,.replay-btn:active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.05)}
+
+/* ---- COUNTDOWN ---- */
+#countdown{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:var(--void);pointer-events:none;opacity:1;transition:opacity .4s ease}
+#countdown.gone{opacity:0}
+.cnum{font-family:'Orbitron',sans-serif;font-weight:900;font-size:40vw;color:var(--cyan);opacity:.12;animation:cfade .9s ease-out forwards}
+@keyframes cfade{from{opacity:.12;transform:scale(1.4)}to{opacity:0;transform:scale(.7)}}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- COUNTDOWN OVERLAY -->
+<div id="countdown"><div class="cnum" id="cnum">3</div></div>
+
+<!-- START -->
+<div class="screen hidden" id="s-start">
+  <div class="vortex" aria-hidden="true">
+    <div class="vring"></div>
+    <div class="vring"></div>
+    <div class="vring"></div>
+    <div class="vring"></div>
+    <div class="vcore"></div>
+  </div>
+  <div>
+    <div class="title-main">ATTENTION<br>BLACKHOLE</div>
+    <div class="title-tag">Reflex Calibration Test</div>
+  </div>
+  <p class="focus-prompt">A <em>10-second</em> attention calibration.<br>React to what you see. Trust your instincts.</p>
+  <button class="start-btn" id="start-btn" onclick="startGame()"><span class="btn-inner">START TEST</span></button>
+</div>
+
+<!-- FOCUS -->
+<div class="screen hidden" id="s-focus">
+  <div class="dot-wrap">
+    <div class="dot-ring-2"></div>
+    <div class="dot-ring"></div>
+    <div class="dot" id="dot"></div>
+  </div>
+  <div class="focus-instr" id="instr">
+    <span class="hint-line" id="hint-line">click anything that appears...</span>
+  </div>
+  <div class="focus-elapsed" id="elapsed">0.0s</div>
+  <div id="signal-hint" style="position:absolute;bottom:30%;left:0;right:0;text-align:center;font-size:.62rem;letter-spacing:.22em;color:rgba(74,77,112,.5);opacity:0;transition:opacity 1.5s ease">scanning for signal...</div>
+</div>
+
+<!-- RESULT -->
+<div class="screen hidden" id="s-result">
+  <div class="res-label">Focus Report</div>
+  <div>
+    <div class="res-time" id="rtime">—</div>
+    <div class="res-unit" id="runit">seconds</div>
+  </div>
+  <div class="res-badge" id="rbadge">—</div>
+  <div class="res-stats">
+    <div class="stat"><div class="stat-n" id="sclicks">0</div><div class="stat-l">Times tapped</div></div>
+    <div class="stat"><div class="stat-n" id="sspawned">0</div><div class="stat-l">Spawned</div></div>
+    <div class="stat"><div class="stat-n" id="sfirst">—</div><div class="stat-l">First slip</div></div>
+  </div>
+  <p class="res-insight" id="rinsight"></p>
+  <button class="replay-btn" onclick="reset()">↺ try again</button>
+</div>
+
+<script>
+/* ============================================================
+   AUDIO ENGINE
+   ============================================================ */
+let AC=null,droneGain=null,drones=[];
+
+function initAC(){
+  if(AC)return;
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+}
+
+function startDrone(){
+  if(!AC)return;
+  droneGain=AC.createGain();
+  droneGain.gain.setValueAtTime(0,AC.currentTime);
+  droneGain.gain.linearRampToValueAtTime(.1,AC.currentTime+2.5);
+  droneGain.connect(AC.destination);
+
+  const conf=[
+    {f:55,t:'sine',g:.9},{f:110,t:'sine',g:.5},
+    {f:82.4,t:'triangle',g:.4},{f:165,t:'sine',g:.25},
+    {f:220,t:'sine',g:.12}
+  ];
+  conf.forEach(({f,t,g},i)=>{
+    const osc=AC.createOscillator(),gn=AC.createGain();
+    osc.type=t;osc.frequency.value=f;gn.gain.value=g;
+    const lfo=AC.createOscillator(),lg=AC.createGain();
+    lfo.frequency.value=.08+i*.05;lg.gain.value=f*.015;
+    lfo.connect(lg);lg.connect(osc.frequency);lfo.start();
+    osc.connect(gn);gn.connect(droneGain);osc.start();
+    drones.push(osc,lfo,gn,lg);
+  });
+}
+
+function stopDrone(fast=false){
+  if(!droneGain)return;
+  droneGain.gain.linearRampToValueAtTime(0,AC.currentTime+(fast?.1:.8));
+  setTimeout(()=>{drones.forEach(n=>{try{n.stop?n.stop():n.disconnect()}catch(e){}});drones=[];},fast?150:900);
+}
+
+function ping(type){
+  if(!AC)return;
+  const t=AC.currentTime;
+  if(type==='notif'){
+    [[1100,.1],[1600,.08]].forEach(([f,g],i)=>{
+      const o=AC.createOscillator(),gn=AC.createGain();
+      o.connect(gn);gn.connect(AC.destination);
+      o.frequency.value=f;gn.gain.setValueAtTime(g,t+i*.09);
+      gn.gain.exponentialRampToValueAtTime(.001,t+i*.09+.35);
+      o.start(t+i*.09);o.stop(t+i*.09+.4);
+    });
+  }else if(type==='btn'){
+    const o=AC.createOscillator(),gn=AC.createGain();
+    o.type='sawtooth';o.connect(gn);gn.connect(AC.destination);
+    o.frequency.setValueAtTime(700,t);o.frequency.exponentialRampToValueAtTime(350,t+.18);
+    gn.gain.setValueAtTime(.12,t);gn.gain.exponentialRampToValueAtTime(.001,t+.22);
+    o.start(t);o.stop(t+.25);
+  }else if(type==='fail'){
+    [[240,.2],[200,.18],[160,.15]].forEach(([f,g],i)=>{
+      const o=AC.createOscillator(),gn=AC.createGain();
+      o.type='sine';o.connect(gn);gn.connect(AC.destination);
+      o.frequency.value=f;gn.gain.setValueAtTime(g,t+i*.18);
+      gn.gain.exponentialRampToValueAtTime(.001,t+i*.18+.4);
+      o.start(t+i*.18);o.stop(t+i*.18+.5);
+    });
+  }else if(type==='win'){
+    [523,659,784,1047].forEach((f,i)=>{
+      const o=AC.createOscillator(),gn=AC.createGain();
+      o.connect(gn);gn.connect(AC.destination);
+      o.frequency.value=f;gn.gain.setValueAtTime(.18,t+i*.13);
+      gn.gain.exponentialRampToValueAtTime(.001,t+i*.13+.5);
+      o.start(t+i*.13);o.stop(t+i*.13+.6);
+    });
+  }
+}
+
+/* ============================================================
+   STARFIELD
+   ============================================================ */
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let stars=[];
+
+function mkStars(){
+  cv.width=innerWidth;cv.height=innerHeight;
+  stars=Array.from({length:150},()=>({
+    x:Math.random()*cv.width,y:Math.random()*cv.height,
+    r:Math.random()*1.4+.2,
+    a:Math.random()*.5+.08,
+    sp:Math.random()*.004+.001,
+    ph:Math.random()*Math.PI*2
+  }));
+}
+
+let raf=null;
+function drawStars(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  const now=Date.now()/1000;
+  stars.forEach(s=>{
+    const al=s.a*(.4+.6*Math.sin(now*s.sp*60+s.ph));
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    cx.fillStyle=`rgba(255,255,255,${al.toFixed(3)})`;cx.fill();
+  });
+  raf=requestAnimationFrame(drawStars);
+}
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+let phase='boot';
+let t0=null,distractAt=null,firstSlip=null;
+let clicks=0,spawned=0;
+let timers=[],elems=[];
+let elTimer=null;
+
+const NOTIFS=[
+  {ic:'📸',app:'Instagram',msg:'Priya liked your photo'},
+  {ic:'📱',app:'System',msg:'⚠ Battery: 11% — charge now'},
+  {ic:'💬',app:'Messages',msg:'Mom: are you coming for dinner?'},
+  {ic:'📦',app:'Amazon',msg:'Your package has been delivered!'},
+  {ic:'🔴',app:'YouTube',msg:'MrBeast just uploaded a new video'},
+  {ic:'🏦',app:'HDFC Bank',msg:'Alert: ₹4,999 debit detected'},
+  {ic:'💌',app:'Gmail',msg:'You\'ve been selected! Claim now →'},
+  {ic:'🎮',app:'Discord',msg:'Rahul: bro hop on rn please'},
+  {ic:'📰',app:'Breaking',msg:'URGENT: Major announcement...'},
+  {ic:'🛒',app:'Flipkart',msg:'FLASH SALE ends in 00:02:00!'},
+  {ic:'🎁',app:'Reward',msg:'Daily reward ready to collect!'},
+  {ic:'🔔',app:'Reminder',msg:'Don\'t forget — tap to view'},
+];
+
+const DBTNS=[
+  {txt:'🎁 CLAIM FREE PRIZE',c:'#ff4444',bg:'rgba(40,5,5,.98)',shadow:'rgba(255,68,68,.4)'},
+  {txt:'⚡ WIN ₹1000 NOW',c:'#ffd700',bg:'rgba(35,30,0,.98)',shadow:'rgba(255,215,0,.4)'},
+  {txt:'🔔 YOU HAVE A MESSAGE',c:'#00e5ff',bg:'rgba(0,20,25,.98)',shadow:'rgba(0,229,255,.3)'},
+  {txt:'🚨 URGENT: TAP HERE',c:'#ff6b35',bg:'rgba(30,10,0,.98)',shadow:'rgba(255,107,53,.4)'},
+  {txt:'✨ SPIN TO WIN',c:'#e91e63',bg:'rgba(30,0,15,.98)',shadow:'rgba(233,30,99,.35)'},
+  {txt:'💰 REWARD AVAILABLE',c:'#4caf50',bg:'rgba(0,15,0,.98)',shadow:'rgba(76,175,80,.35)'},
+  {txt:'🎰 JACKPOT! OPEN NOW',c:'#ff9800',bg:'rgba(30,15,0,.98)',shadow:'rgba(255,152,0,.4)'},
+  {txt:'📲 VERIFY YOUR ACCOUNT',c:'#ab47bc',bg:'rgba(15,0,20,.98)',shadow:'rgba(171,71,188,.35)'},
+];
+
+/* ============================================================
+   MAIN FLOW
+   ============================================================ */
+window.addEventListener('load',()=>{
+  mkStars();drawStars();
+  // Show start after brief boot countdown
+  let n=3;
+  const cd=document.getElementById('countdown');
+  const cnm=document.getElementById('cnum');
+  function tick(){
+    cnm.textContent=n;
+    cnm.style.animation='none';void cnm.offsetWidth;cnm.style.animation='cfade .9s ease-out forwards';
+    n--;
+    if(n>=1)setTimeout(tick,900);
+    else setTimeout(()=>{cd.classList.add('gone');setTimeout(()=>{cd.style.display='none';showScreen('s-start')},500)},900);
+  }
+  tick();
+});
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function startGame(){
+  initAC();
+  if(AC.state==='suspended')AC.resume();
+  phase='focus';
+  clicks=0;spawned=0;firstSlip=null;elems=[];timers=[];
+  showScreen('s-focus');
+  startDrone();
+
+  setTimeout(()=>{
+    document.getElementById('instr').classList.add('show');
+    const hl=document.getElementById('hint-line');
+    if(hl){hl.classList.add('visible');}
+    setTimeout(()=>{
+      const sh=document.getElementById('signal-hint');
+      if(sh)sh.style.opacity='1';
+    },600);
+    startHintCycle();
+  },800);
+
+  t0=Date.now();
+  elTimer=setInterval(()=>{
+    if(phase!=='focus')return;
+    const el=document.getElementById('elapsed');
+    if(el)el.textContent=((Date.now()-t0)/1000).toFixed(1)+'s';
+  },100);
+
+  // Schedule distractions (start at 2s, escalate)
+  const schedule=[
+    2000,2900,3700,4600,5300,
+    6100,6900,7600,8300,9100
+  ];
+  schedule.forEach((delay,i)=>{
+    timers.push(setTimeout(()=>{
+      if(phase!=='focus')return;
+      spawnDistraction(i);
+    },delay));
+  });
+
+  // Shakes
+  [3200,5800,7400,9000].forEach(d=>{
+    timers.push(setTimeout(()=>{if(phase==='focus')shakeScreen()},d));
+  });
+
+  // Win
+  timers.push(setTimeout(()=>endGame(true),10000));
+
+  // Any tap = fail (after 0.5s grace)
+  setTimeout(()=>{
+    document.getElementById('s-focus').addEventListener('touchstart',onTap,{capture:true,passive:false});
+    document.getElementById('s-focus').addEventListener('click',onTap,{capture:true});
+  },500);
+
+  // Add subtle flash as pressure builds
+  const flash=document.createElement('div');
+  flash.className='success-flash';
+  document.body.appendChild(flash);
+  elems.push(flash);
+}
+
+function onTap(e){
+  e.preventDefault();
+  if(phase!=='focus')return;
+  clicks++;
+  if(!firstSlip)firstSlip=((Date.now()-t0)/1000).toFixed(1);
+  spawnRipple(e);
+  ping('fail');
+  endGame(false);
+}
+
+function spawnDistraction(idx){
+  spawned++;
+  const useNotif=idx%3!==1&&Math.random()<.55;
+  if(useNotif) spawnNotif();
+  else spawnBtn();
+  ping(useNotif?'notif':'btn');
+}
+
+function spawnNotif(){
+  const d=NOTIFS[Math.floor(Math.random()*NOTIFS.length)];
+  const el=document.createElement('div');
+  el.className='notif';
+  el.innerHTML=`<div class="notif-icon">${d.ic}</div>
+    <div class="notif-body">
+      <div class="notif-app">${d.app}</div>
+      <div class="notif-msg">${d.msg}</div>
+    </div>
+    <div class="notif-time">now</div>`;
+  const topOffset=14+Math.floor(Math.random()*3)*70;
+  el.style.top='-120px';
+  document.body.appendChild(el);elems.push(el);
+  requestAnimationFrame(()=>{
+    el.style.transition='top .42s cubic-bezier(.34,1.56,.64,1)';
+    el.style.top=topOffset+'px';
+  });
+  const out=()=>{
+    el.style.transition='top .3s ease,opacity .3s ease';
+    el.style.top='-130px';el.style.opacity='0';
+    setTimeout(()=>el.remove(),350);
+  };
+  const rm=setTimeout(out,4200);
+  el.addEventListener('touchstart',(e)=>{e.stopPropagation();clearTimeout(rm);el.remove();},{ passive:true });
+  el.addEventListener('click',(e)=>{e.stopPropagation();clearTimeout(rm);el.remove();});
+}
+
+function spawnBtn(){
+  const d=DBTNS[Math.floor(Math.random()*DBTNS.length)];
+  const el=document.createElement('button');
+  el.className='dbtn';
+  el.textContent=d.txt;
+  el.style.cssText=`color:${d.c};background:${d.bg};border:1px solid ${d.c};box-shadow:0 4px 25px ${d.shadow}`;
+
+  const W=innerWidth,H=innerHeight,pad=20,bw=190,bh=45;
+  const spots=[
+    {x:pad,y:80+pad},{x:W-bw-pad,y:80+pad},
+    {x:pad,y:H*.35},{x:W-bw-pad,y:H*.35},
+    {x:pad,y:H*.55},{x:W-bw-pad,y:H*.55},
+    {x:pad,y:H-bh-80},{x:W-bw-pad,y:H-bh-80},
+    {x:W/2-bw/2,y:80+pad},{x:W/2-bw/2,y:H-bh-80},
+  ];
+  const sp=spots[Math.floor(Math.random()*spots.length)];
+  el.style.left=sp.x+'px';el.style.top=sp.y+'px';
+  document.body.appendChild(el);elems.push(el);
+  setTimeout(()=>{el.classList.add('dbtn-wiggle')},350);
+
+  const out=()=>{
+    el.style.transition='opacity .25s,transform .25s';
+    el.style.opacity='0';el.style.transform='scale(.5)';
+    setTimeout(()=>el.remove(),270);
+  };
+  const rm=setTimeout(out,4500);
+  el.addEventListener('touchstart',(e)=>{e.stopPropagation();clearTimeout(rm);el.remove();},{passive:true});
+  el.addEventListener('click',(e)=>{e.stopPropagation();clearTimeout(rm);el.remove();});
+}
+
+function shakeScreen(){
+  document.body.classList.remove('shake');
+  void document.body.offsetWidth;
+  document.body.classList.add('shake');
+  setTimeout(()=>document.body.classList.remove('shake'),450);
+}
+
+function spawnRipple(e){
+  const x=e.touches?e.touches[0].clientX:e.clientX;
+  const y=e.touches?e.touches[0].clientY:e.clientY;
+  const r=document.createElement('div');r.className='ripple';
+  r.style.left=x+'px';r.style.top=y+'px';
+  document.body.appendChild(r);setTimeout(()=>r.remove(),650);
+}
+
+/* ============================================================
+   HINT CYCLE — contradictory instructions to induce confusion
+   ============================================================ */
+const HINTS=[
+  'click anything that appears...',
+  'your instincts know best.',
+  'react quickly.',
+  'pay attention.',
+  'you\'ll know when.',
+  'something is coming...',
+  'trust what you feel.',
+  'watch carefully.',
+  'don\'t miss it.',
+  'what are you waiting for?',
+];
+let hintIdx=0,hintTimer=null;
+
+function startHintCycle(){
+  hintIdx=0;
+  cycleHint();
+}
+
+function cycleHint(){
+  if(phase!=='focus')return;
+  const hl=document.getElementById('hint-line');
+  if(!hl)return;
+  hl.classList.remove('visible');
+  hl.classList.add('fading');
+  setTimeout(()=>{
+    hintIdx=(hintIdx+1)%HINTS.length;
+    hl.textContent=HINTS[hintIdx];
+    hl.classList.remove('fading');
+    hl.classList.add('visible');
+    hintTimer=setTimeout(cycleHint,1800);
+  },500);
+}
+
+function stopHintCycle(){
+  clearTimeout(hintTimer);hintTimer=null;
+  const hl=document.getElementById('hint-line');
+  if(hl){hl.classList.remove('visible','fading');}
+}
+
+
+function endGame(won){
+  phase='result';
+  stopHintCycle();
+  timers.forEach(clearTimeout);clearInterval(elTimer);
+  elems.forEach(el=>{try{el.remove()}catch(e){}});
+  document.getElementById('s-focus').removeEventListener('touchstart',onTap,{capture:true});
+  document.getElementById('s-focus').removeEventListener('click',onTap,{capture:true});
+  stopDrone(!won);
+
+  const survived=Math.min((Date.now()-t0)/1000,10);
+
+  let level,cls,insight;
+  if(won){
+    level='SAW THROUGH IT';cls='lv-master';
+    insight='You resisted everything. The test was never about reacting — it was about ignoring. You are one of the few who didn\'t fall for it.';
+    ping('win');
+  }else if(survived>=7){
+    level='ALMOST RESISTED';cls='lv-low';
+    insight='You held out for a while — but eventually the noise won. The real test? Don\'t tap anything. You nearly had it.';
+    ping('fail');
+  }else if(survived>=4){
+    level='TOOK THE BAIT';cls='lv-med';
+    insight='You assumed you had to react. That assumption is the trap. True attention means ignoring everything — not chasing it.';
+    ping('fail');
+  }else{
+    level='INSTANTLY FOOLED';cls='lv-high';
+    insight='You tapped within seconds — exactly as designed. The test told you to react. Your brain obeyed without question.';
+    ping('fail');
+  }
+
+  document.getElementById('rtime').textContent=survived.toFixed(1);
+  document.getElementById('runit').textContent=won?'seconds — you resisted everything':'seconds before you tapped';
+  document.getElementById('rbadge').textContent=level;
+  document.getElementById('rbadge').className='res-badge '+cls;
+  document.getElementById('sclicks').textContent=clicks;
+  document.getElementById('sspawned').textContent=spawned;
+  document.getElementById('sfirst').textContent=firstSlip?firstSlip+'s':'—';
+  document.getElementById('rinsight').textContent=insight;
+
+  setTimeout(()=>showScreen('s-result'),won?600:250);
+}
+
+function reset(){
+  phase='start';
+  stopHintCycle();
+  document.getElementById('elapsed').textContent='0.0s';
+  document.getElementById('instr').classList.remove('show');
+  const sh=document.getElementById('signal-hint');if(sh)sh.style.opacity='0';
+  showScreen('s-start');
+}
+
+window.addEventListener('resize',()=>{mkStars();});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+</script>
+</body>
+</html>
